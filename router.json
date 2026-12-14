@@ -1,0 +1,35 @@
+{
+  "$schema": "router.schema.json",
+  "naan": 12661,
+  "identifierForms": {
+    "arkPattern": "ark:{naan}/{naansaid}",
+    "endpoints": [
+      { "form": "bare", "path": "resolve/{naansaid}" },
+      { "form": "full", "path": "full/{ark}" }
+    ]
+  },
+  "healthCheck": {
+    "naansaid": "servicestatus",
+    "response": { "status": "OK" }
+  },
+  "rules": [
+    {
+      "name": "herbarium",
+      "match": { "by": "shoulder", "value": "nrp1HERB" },
+      "target": {
+        "type": "redirect",
+        "url": "https://herbarium.biodiversity.cz/ark/{naansaidEncoded}",
+        "statusCode": 302,
+        "headers": { "Cache-Control": "public, max-age=86400" }
+      }
+    }
+  ],
+  "noMatch": {
+    "type": "redirect",
+    "url": "https://biodiversity.cz"
+  },
+  "notOurs": {
+    "type": "redirect",
+    "url": "https://n2t.net/{ark}"
+  }
+}

@@ -1,0 +1,134 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ark-resolver-config
+data:
+  # The framework-neutral routing definition (see docs/router.schema.json).
+  # Deployments replace the rules; the pod restarts on ConfigMap change via
+  # re-rollout (e.g. stakater-reloader or argocd).
+  router.json: |
+    {
+      "naan": 12661,
+      "identifierForms": {
+        "arkPattern": "ark:{naan}/{naansaid}",
+        "endpoints": [
+          { "form": "bare", "path": "resolve/{naansaid}" },
+          { "form": "full", "path": "full/{ark}" }
+        ]
+      },
+      "healthCheck": { "naansaid": "servicestatus", "response": { "status": "OK" } },
+      "rules": [
+        {
+          "name": "herbarium",
+          "match": { "by": "shoulder", "value": "nrp1HERB" },
+          "target": {
+            "type": "redirect",
+            "url": "https://herbarium.biodiversity.cz/ark/{naansaidEncoded}",
+            "headers": { "Cache-Control": "public, max-age=86400" }
+          }
+        }
+      ],
+      "noMatch": { "type": "redirect", "url": "https://biodiversity.cz" },
+      "notOurs": { "type": "redirect", "url": "https://n2t.net/{ark}" }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ark-resolver
+  labels:
+    app: ark-resolver
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: ark-resolver
+  template:
+    metadata:
+      labels:
+        app: ark-resolver
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: ark-resolver
+          image: ghcr.io/biodiversity-cz/ark-resolver:latest
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: ARK_ROUTER_CONFIG
+              value: /etc/ark-resolver/router.json
+            - name: ARK_RESOLVER_ADDR
+              value: ":8080"
+          volumeMounts:
+            - name: config
+              mountPath: /etc/ark-resolver
+              readOnly: true
+          # An invalid configuration makes the process exit -> CrashLoopBackOff,
+          # i.e. the pod never becomes ready with a broken routing table.
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 15
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 200m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: config
+          configMap:
+            name: ark-resolver-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ark-resolver
+  labels:
+    app: ark-resolver
+spec:
+  selector:
+    app: ark-resolver
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: ark-resolver
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: ark-resolver

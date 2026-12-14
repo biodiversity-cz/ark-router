@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://biodiversity.cz/schemas/ark-router.schema.json",
+  "title": "ARK resolver routing configuration",
+  "description": "Framework-neutral routing definition of an ARK PID resolver. The resolver accepts ARK identifiers in two forms - the full ARK ('ark:<naan>/<naansaid>') and the bare NAAN-Said value (the form published to the ARK Alliance resolver registry). Both forms enter the same ordered rule chain; the first matching rule decides what happens with the identifier. Nothing in this document presumes any particular web framework or application structure.",
+  "type": "object",
+  "required": ["naan", "rules", "noMatch"],
+  "additionalProperties": false,
+  "properties": {
+    "naan": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Name Announcement Authority Number served by this resolver, e.g. 12661."
+    },
+    "identifierForms": {
+      "type": "object",
+      "description": "Optional URL shapes on which the resolver is mounted. Only 'arkPattern' is semantically significant - it tells the resolver how to split a full ARK into the NAAN and the NAAN-Said value.",
+      "additionalProperties": false,
+      "properties": {
+        "arkPattern": {
+          "type": "string",
+          "default": "ark:{naan}/{naansaid}",
+          "description": "Template of the full ARK form. Placeholders {naan} and {naansaid}."
+        },
+        "endpoints": {
+          "type": "array",
+          "description": "Optional URL path patterns of the two accepted forms, for documentation or web-server configuration generation.",
+          "items": {
+            "type": "object",
+            "required": ["form", "path"],
+            "additionalProperties": false,
+            "properties": {
+              "form": { "enum": ["full", "bare"] },
+              "path": {
+                "type": "string",
+                "description": "Path template relative to the resolver base URL, e.g. 'full/{ark}' or 'resolve/{naansaid}'."
+              }
+            }
+          }
+        }
+      }
+    },
+    "healthCheck": {
+      "type": "object",
+      "description": "Pseudo-ARK value answering a liveness probe instead of a redirect. Omit the section to disable.",
+      "additionalProperties": false,
+      "required": ["naansaid"],
+      "properties": {
+        "naansaid": {
+          "type": "string",
+          "description": "NAAN-Said value acting as the probe, e.g. 'servicestatus'."
+        },
+        "response": {
+          "type": "object",
+          "description": "JSON body of a positive probe.",
+          "default": { "status": "OK" }
+        }
+      }
+    },
+    "rules": {
+      "type": "array",
+      "description": "Ordered routing rules; the first matching rule wins.",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["match", "target"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "description": "Human-readable identifier used in logs." },
+          "match": {
+            "type": "object",
+            "required": ["by", "value"],
+            "additionalProperties": false,
+            "properties": {
+              "by": {
+                "enum": ["exact", "prefix", "shoulder", "regex", "glob"],
+                "description": "exact: NAAN-Said equals value; prefix: NAAN-Said starts with value; shoulder: like prefix, reserved for shoulder semantics (case-sensitive by the ARK convention); regex: PCRE pattern; glob: '*' and '?' wildcards."
+              },
+              "value": { "type": "string", "minLength": 1, "description": "Pattern to match; for 'regex' include PCRE delimiters, e.g. '#^nrp3ENT[0-9]+#'." },
+              "ignoreCase": { "type": "boolean", "default": false }
+            }
+          },
+          "target": { "$ref": "#/$defs/action" }
+        }
+      }
+    },
+    "noMatch": {
+      "allOf": [{ "$ref": "#/$defs/action" }],
+      "description": "Action when no rule matches a valid local identifier."
+    },
+    "notOurs": {
+      "allOf": [{ "$ref": "#/$defs/action" }],
+      "description": "Action when a full ARK arrives with a foreign NAAN or a malformed identifier. Defaults to the 'noMatch' action."
+    }
+  },
+  "$defs": {
+    "action": {
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": ["redirect", "json", "status"],
+          "description": "redirect: HTTP redirect to 'url'; json: send JSON body; status: respond with a plain HTTP status page."
+        },
+        "url": {
+          "type": "string",
+          "description": "Target URL template (redirect). Placeholders: {naansaid} (verbatim), {naansaidEncoded} (percent-encoded), {ark} (full ARK), {naan}, {matched}.",
+          "examples": ["https://repo.example.org/ark/{naansaidEncoded}"]
+        },
+        "statusCode": {
+          "type": "integer",
+          "minimum": 300,
+          "maximum": 399,
+          "default": 302,
+          "description": "Redirect status code. Use 302 for mutable mappings, 301/308 only for permanent ones."
+        },
+        "body": {
+          "type": "object",
+          "description": "JSON body (json)."
+        },
+        "httpStatus": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 599,
+          "description": "HTTP status code (status), typically a 4xx tombstone such as 404 or 410."
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "description": "Extra response headers; values may use the same placeholders as 'url'."
+        }
+      }
+    }
+  }
+}
