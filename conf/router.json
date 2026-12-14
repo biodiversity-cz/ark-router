@@ -1,5 +1,5 @@
 {
-  "$schema": "router.schema.json",
+  "$schema": "../docs/ark-router.schema.json",
   "naan": 12661,
   "identifierForms": {
     "arkPattern": "ark:{naan}/{naansaid}",

@@ -3,16 +3,24 @@
 A dependency-free, k8s-ready ARK PID resolver in Go, driven entirely by the
 framework-neutral routing definition (`docs/ark-router.schema.json`).
 
-## Files
+## Layout
 
-| File | Purpose |
+Code at the root, configuration in `conf/`, description in `docs/`.
+
+| Path | Purpose |
 |---|---|
 | `config.go` | JSON configuration loading, validation, regexp compilation |
 | `resolver.go` | rule-chain evaluation, placeholder expansion, response writing |
-| `server.go` | HTTP server, identifier endpoints, probes, graceful shutdown |
-| `router.json` | the routing configuration mounted into the container |
-| `deploy.yaml` | ConfigMap + Deployment + Service + PDB for Kubernetes |
+| `server.go` | `main`, HTTP server, identifier endpoints, probes, graceful shutdown |
+| `atomic.go` | tiny readiness-flag helper |
+| `main_test.go` | tests for loading, resolution and the HTTP surface |
+| `conf/router.json` | the routing configuration mounted into the container |
+| `conf/deploy.yaml` | ConfigMap + Deployment + Service + PDB for Kubernetes |
+| `docs/ark-router.schema.json` | JSON Schema of the routing configuration |
 | `Dockerfile` | multi-stage build -> static binary on distroless nonroot |
+| `build.sh` | static build helper (Go locally or via Docker) |
+| `.github/workflows/build.yml` | CI: fmt, vet, build, race tests, image build + smoke test |
+| `.github/dependabot.yml` | weekly updates for Go modules, base images and actions |
 
 ## Endpoints
 
@@ -39,9 +47,16 @@ go test ./...
 docker run --rm -v "$PWD:/src" -w /src -e GOCACHE=/tmp/go-build golang:1.23 go test ./...
 ```
 
+## CI
+
+`.github/workflows/build.yml` runs on every pull request and on `main`:
+`gofmt`, `go vet`, `go build`, `go test -race`, then builds the image and probes
+it (`/healthz`, `/readyz`, one redirect). Dependabot opens weekly PRs for Go
+modules, the Dockerfile base images and the action versions.
+
 ## Kubernetes
 
-`deploy.yaml` is production-minded: non-root security context, read-only root
+`conf/deploy.yaml` is production-minded: non-root security context, read-only root
 filesystem, dropped capabilities, startup/liveness/readiness probes, resource
 requests/limits, PDB and a ConfigMap holding `router.json`. The routing table
 lives only in the ConfigMap — deploying a new shoulder means editing YAML only.

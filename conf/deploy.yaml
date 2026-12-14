@@ -3,7 +3,7 @@ kind: ConfigMap
 metadata:
   name: ark-resolver-config
 data:
-  # The framework-neutral routing definition (see docs/router.schema.json).
+  # The framework-neutral routing definition (see docs/ark-router.schema.json).
   # Deployments replace the rules; the pod restarts on ConfigMap change via
   # re-rollout (e.g. stakater-reloader or argocd).
   router.json: |
