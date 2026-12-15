@@ -14,29 +14,10 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-
-      - name: Check formatting
-        run: |
-          unformatted="$(gofmt -l .)"
-          if [ -n "$unformatted" ]; then
-            echo "$unformatted"
-            echo "not gofmt-clean"
-            exit 1
-          fi
-
-      - name: Vet
-        run: go vet ./...
-
-      - name: Build
-        run: go build -trimpath -o ark-resolver .
-
-      - name: Test
-        run: go test -race ./...
+      - uses: actions/checkout@v7
+      # gofmt, go vet and go test -race
+      - name: Verify (fmt, vet, tests)
+        run: docker build --target verify --progress=plain .
 
   docker:
     runs-on: ubuntu-latest
