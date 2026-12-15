@@ -1,5 +1,5 @@
 # --- build stage -------------------------------------------------------------
-FROM golang:1.23 AS build
+FROM golang:1 AS build
 WORKDIR /src
 COPY go.mod ./
 COPY *.go ./
@@ -7,7 +7,7 @@ COPY *.go ./
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/ark-resolver .
 
 # --- runtime stage -----------------------------------------------------------
-FROM gcr.io/distroless/static-debian12:nonroot
+FROM gcr.io/distroless/static-debian13:nonroot
 COPY --from=build /out/ark-resolver /usr/local/bin/ark-resolver
 # Default routing configuration; mount a ConfigMap over this path in production.
 COPY conf/router.json /etc/ark-resolver/router.json

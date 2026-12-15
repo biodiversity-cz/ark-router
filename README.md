@@ -51,8 +51,10 @@ docker run --rm -v "$PWD:/src" -w /src -e GOCACHE=/tmp/go-build golang:1.23 go t
 
 `.github/workflows/build.yml` runs on every pull request and on `main`:
 `gofmt`, `go vet`, `go build`, `go test -race`, then builds the image and probes
-it (`/healthz`, `/readyz`, one redirect). Dependabot opens weekly PRs for Go
-modules, the Dockerfile base images and the action versions.
+it (`/healthz`, `/readyz`, one redirect). Pushing a tag additionally publishes the
+image to the GitHub Container Registry (`ghcr.io`) tagged as both the tag name and
+`latest`, but only after the build and smoke tests pass. Dependabot opens weekly
+PRs for Go modules, the Dockerfile base images and the action versions.
 
 ## Kubernetes
 
