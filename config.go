@@ -104,6 +104,26 @@ func (c *Config) Prefix() string {
 	return fmt.Sprintf("ark:%d/", c.NAAN)
 }
 
+// EndpointPaths returns the bare and full identifier path templates (without a
+// leading slash), defaulting to "resolve/{naansaid}" and "full/{ark}" when not
+// configured. It is the single source of truth for the URL forms this resolver
+// serves and is shared by newMux (which turns them into ServeMux patterns) and
+// the landing page.
+func (c *Config) EndpointPaths() (bare, full string) {
+	bare, full = "resolve/{naansaid}", "full/{ark}"
+	if c.IdentifierForms != nil {
+		for _, e := range c.IdentifierForms.Endpoints {
+			switch e.Form {
+			case "bare":
+				bare = e.Path
+			case "full":
+				full = e.Path
+			}
+		}
+	}
+	return bare, full
+}
+
 // LoadConfig reads the JSON configuration from path, validates it and
 // compiles regular expressions used by the rules.
 func LoadConfig(path string) (*Config, error) {

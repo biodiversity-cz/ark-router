@@ -189,6 +189,37 @@ func TestHTTPServer(t *testing.T) {
 	}
 }
 
+func TestLandingPage(t *testing.T) {
+	cfg := loadTestConfig(t)
+	rec := httptest.NewRecorder()
+	newMux(cfg).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET / status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
+		t.Errorf("Content-Type = %q, want text/html", ct)
+	}
+	body := rec.Body.String()
+	wants := []string{
+		`<a href="https://arks.org/ark:12661">12661</a>`,      // NAAN linked in the heading
+		`ARK resolver for the <a href="https://example.org">`, // noMatch target sub-line
+		`/resolve/{naansaid}`,                                 // bare endpoint template
+		`resolves the ARK value part`,                         // bare help text
+		`/full/{ark}`,                                         // full endpoint template
+		`resolves the whole ARK PID`,                          // full help text
+		`href="/resolve/servicestatus"`,                       // working bare example link
+		`href="/full/ark:12661/servicestatus"`,                // working full example link
+		`href="/healthz"`,                                     // liveness link
+		`href="/readyz"`,                                      // readiness link
+	}
+	for _, w := range wants {
+		if !strings.Contains(body, w) {
+			t.Errorf("landing page missing %q\nbody:\n%s", w, body)
+		}
+	}
+}
+
 func TestGlobMatch(t *testing.T) {
 	cases := []struct {
 		pattern, name string
